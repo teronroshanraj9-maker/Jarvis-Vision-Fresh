@@ -39,7 +39,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-    private var lastSpoken = ""
     private var lastSpeakTime = 0L
     private val detectedLabels = mutableSetOf<String>()
 
@@ -111,7 +110,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         cameraProviderFuture.addListener({
             try {
                 val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                // FIXED LINE - was it.surfaceProvider = ...
+                val preview = Preview.Builder().build()
+                preview.setSurfaceProvider(previewView.surfaceProvider)
 
                 val options = ObjectDetectorOptions.Builder()
                     .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
@@ -146,7 +147,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         detectedLabels.clear(); detectedLabels.addAll(labels)
                         val display = "Detected: " + labels.distinct().joinToString(", ")
                         runOnUiThread { detectedText.text = display }
-                        // Speak only new object, max once per 4 sec
                         val now = System.currentTimeMillis()
                         if (now - lastSpeakTime > 4000 && labels.isNotEmpty()) {
                             lastSpeakTime = now
@@ -158,7 +158,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         } else imageProxy.close()
     }
 
-    // --- VOICE ---
     private fun startListening() {
         if (speechRecognizer == null) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
@@ -206,7 +205,20 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun speak(text: String) {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
-        lastSpoken = text
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale.getDefault()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        tts?.stop(); tts?.shutdown()
+        speechRecognizer?.destroy()
+    }
+}astSpoken = text
     }
 
     override fun onInit(status: Int) {
